@@ -16,6 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -60,7 +65,8 @@
       display: flex;
       align-items: center;
       gap: 1.25rem;
-      max-width: 80%;
+      max-width: 1900px;
+      width: 97%;
       margin: 0 auto;
     }
 
@@ -157,7 +163,8 @@
     main {
       margin: 3rem auto;
       padding: 0 2rem;
-      max-width: 80%;
+      max-width: 1900px;
+      width: 97%;
     }
 
     .section-label {
@@ -169,6 +176,30 @@
       margin-bottom: 1rem;
       border-left: 2px solid #1e3a5f;
       padding-left: 0.75rem;
+    }
+
+    /* ── dashboard layout ─────────────────────────────── */
+    .dashboard {
+      display: flex;
+      align-items: flex-start;
+      gap: 2rem;
+    }
+
+    .col-posts {
+      flex: 0 0 40%;
+      min-width: 0;
+    }
+
+    .col-map {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard { flex-direction: column; }
+      .col-posts, .col-map { flex: 1 1 auto; width: 100%; }
     }
 
     .posts {
@@ -219,48 +250,80 @@
       margin-top: 0.2rem;
     }
 
-    .post-pills {
-      display: flex;
-      gap: 0.35rem;
-      margin-top: 0.55rem;
-      flex-wrap: wrap;
-      align-items: center;
+    /* ── live map ─────────────────────────────────────── */
+    #map {
+      width: 100%;
+      height: 460px;
+      border: 1px solid #1e3a5f;
+      margin-bottom: 0.6rem;
     }
 
-    .pill {
+    .leaflet-container { background: #060c18; }
+
+    .leaflet-tooltip.map-tip {
+      background: #0d1a2e;
+      border: 1px solid #1e3a5f;
+      color: #dce8f8;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem;
-      letter-spacing: 0.07em;
-      padding: 0.22em 0.65em;
-      border-radius: 3px;
-      transition: border-color 0.2s, color 0.2s, background 0.2s, box-shadow 0.2s;
+      font-size: 0.7rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .leaflet-tooltip.map-tip::before { border: none; }
+
+    .leaflet-tooltip.vessel-label {
+      background: none;
+      border: none;
+      box-shadow: none;
+      color: #dce8f8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.03em;
+      padding: 0;
+      text-shadow: 0 0 4px #060c18, 0 0 8px #060c18;
+      pointer-events: none;
+    }
+    .leaflet-tooltip.vessel-label::before { display: none; }
+
+    #map:-webkit-full-screen { height: 100vh !important; }
+    #map:fullscreen           { height: 100vh !important; }
+    .leaflet-bar a svg        { vertical-align: middle; }
+
+    .map-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      margin-bottom: 1.25rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: #7aaec8;
     }
 
-    .pill-data {
-      border: 1px solid rgba(243, 156, 18, 0.25);
-      color: rgba(243, 156, 18, 0.55);
-      background: rgba(243, 156, 18, 0.04);
+    .legend-item { display: flex; align-items: center; gap: 0.4rem; }
+
+    .map-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      letter-spacing: 0.06em;
     }
 
-    .pill-map {
-      border: 1px solid rgba(125, 211, 252, 0.2);
-      color: rgba(125, 211, 252, 0.5);
-      background: rgba(125, 211, 252, 0.04);
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4a6e90;
+      flex-shrink: 0;
+      transition: background 0.4s;
     }
 
-    .post-card:hover .pill-data {
-      border-color: rgba(243, 156, 18, 0.5);
-      color: rgba(243, 156, 18, 0.85);
-      background: rgba(243, 156, 18, 0.07);
-      box-shadow: 0 0 10px rgba(243, 156, 18, 0.08);
-    }
-
-    .post-card:hover .pill-map {
-      border-color: rgba(125, 211, 252, 0.45);
-      color: rgba(125, 211, 252, 0.85);
-      background: rgba(125, 211, 252, 0.07);
-      box-shadow: 0 0 10px rgba(125, 211, 252, 0.08);
-    }
+    .status-sep { color: #1e3a5f; }
 
     footer {
       text-align: center;
@@ -298,82 +361,94 @@
 
 <main>
 
-  <p class="section-label">Publicaciones</p>
+  <div class="dashboard">
 
-  <div class="posts">
+    <section class="col-posts">
+      <p class="section-label">Publicaciones</p>
 
-    <a class="post-card" href="posts/06-rou-sirius/">
-      <span class="post-num">#06</span>
-      <div>
-        <div class="post-title">ROU 21 Sirius: 37 años del balizador de la Armada Uruguaya</div>
-        <div class="post-date">12 de mayo de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-data">⚓ armada:uruguay</span>
-          <span class="pill pill-data">📡 ais:clase-b</span>
-          <span class="pill pill-map">🗺 mapa</span>
+      <div class="posts">
+
+        <a class="post-card" href="posts/06-rou-sirius/">
+          <span class="post-num">#06</span>
+          <div>
+            <div class="post-title">ROU 21 Sirius: 37 años del balizador de la Armada Uruguaya</div>
+            <div class="post-date">12 de mayo de 2026</div>
+          </div>
+        </a>
+
+        <a class="post-card" href="posts/05-vhf-maritimo-en-rio-de-la-plata/">
+          <span class="post-num">#05</span>
+          <div>
+            <div class="post-title">VHF marítimo en el Río de la Plata</div>
+            <div class="post-date">11 de mayo de 2026</div>
+          </div>
+        </a>
+
+        <a class="post-card" href="posts/04-ir-bik/">
+          <span class="post-num">#04</span>
+          <div>
+            <div class="post-title">IR BIK: graneleros desde Irán al Río de la Plata</div>
+            <div class="post-date">6 de mayo de 2026</div>
+          </div>
+        </a>
+
+        <a class="post-card" href="posts/03-ais-vhf-propagacion/">
+          <span class="post-num">#03</span>
+          <div>
+            <div class="post-title">AIS como indicador de propagación VHF</div>
+            <div class="post-date">23 de abril de 2026</div>
+          </div>
+        </a>
+
+        <a class="post-card" href="posts/02-ais-anomalias-imo/">
+          <span class="post-num">#02</span>
+          <div>
+            <div class="post-title">Anomalías de IMO en datos AIS del Río de la Plata</div>
+            <div class="post-date">10 de abril de 2026</div>
+          </div>
+        </a>
+
+        <a class="post-card" href="posts/01-sw-empress/">
+          <span class="post-num">#01</span>
+          <div>
+            <div class="post-title">SW EMPRESS: Prospección Sísmica en la Plataforma Continental Uruguaya</div>
+            <div class="post-date">17 de abril de 2026</div>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <section class="col-map">
+      <p class="section-label">Mapa en vivo</p>
+
+      <div id="map"></div>
+
+      <div class="map-meta">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#2ecc71"></div>
+          <span>señal fuerte</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f39c12"></div>
+          <span>media</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#e74c3c"></div>
+          <span>débil</span>
+        </div>
+        <div class="legend-item">
+          <span id="vessel-count">0</span>
+          <span>barcos</span>
+        </div>
+        <div class="map-status">
+          <span class="live-dot" id="live-dot"></span>
+          <span id="mqtt-status">Conectando…</span>
+          <span class="status-sep" id="last-msg-sep" style="display:none">·</span>
+          <span id="last-msg"></span>
         </div>
       </div>
-    </a>
-
-    <a class="post-card" href="posts/05-vhf-maritimo-en-rio-de-la-plata/">
-      <span class="post-num">#05</span>
-      <div>
-        <div class="post-title">VHF marítimo en el Río de la Plata</div>
-        <div class="post-date">11 de mayo de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-data">📡 vhf:maritimo</span>
-          <span class="pill pill-data">🎙 audio</span>
-        </div>
-      </div>
-    </a>
-
-    <a class="post-card" href="posts/04-ir-bik/">
-      <span class="post-num">#04</span>
-      <div>
-        <div class="post-title">IR BIK: graneleros desde Irán al Río de la Plata</div>
-        <div class="post-date">6 de mayo de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-data">📄 datos:ais</span>
-          <span class="pill pill-data">🇮🇷 iran:bik</span>
-          <span class="pill pill-data">⚓ dark:shipping</span>
-        </div>
-      </div>
-    </a>
-
-    <a class="post-card" href="posts/03-ais-vhf-propagacion/">
-      <span class="post-num">#03</span>
-      <div>
-        <div class="post-title">AIS como indicador de propagación VHF</div>
-        <div class="post-date">23 de abril de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-map">🗺 mapa</span>
-          <span class="pill pill-data">📡 vhf:propagacion</span>
-        </div>
-      </div>
-    </a>
-
-    <a class="post-card" href="posts/02-ais-anomalias-imo/">
-      <span class="post-num">#02</span>
-      <div>
-        <div class="post-title">Anomalías de IMO en datos AIS del Río de la Plata</div>
-        <div class="post-date">10 de abril de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-data">📄 datos:imo</span>
-        </div>
-      </div>
-    </a>
-
-    <a class="post-card" href="posts/01-sw-empress/">
-      <span class="post-num">#01</span>
-      <div>
-        <div class="post-title">SW EMPRESS: Prospección Sísmica en la Plataforma Continental Uruguaya</div>
-        <div class="post-date">17 de abril de 2026</div>
-        <div class="post-pills">
-          <span class="pill pill-data">📄 datos:posiciones</span>
-          <span class="pill pill-map">🗺 mapa</span>
-        </div>
-      </div>
-    </a>
+    </section>
 
   </div>
 
@@ -382,6 +457,247 @@
 <footer>
   <p>Datos capturados en el Rio de la Plata &mdash; <a href="https://github.com/lu1aat/ais-rio-de-la-plata">github.com/lu1aat/ais-rio-de-la-plata</a></p>
 </footer>
+
+<script>
+  // ── config ───────────────────────────────────────────────
+  const MQTT_URL     = 'wss://broker.emqx.io:8084/mqtt';
+  const MQTT_TOPIC   = 'ais-rio-de-la-plata/station/UYbuceo01';
+  const STATIONS_URL = 'posts/03-ais-vhf-propagacion/stations.json';
+
+  // ── state ─────────────────────────────────────────────────
+  const vessels  = {};   // mmsi → { mmsi, lat, lon, name, signalpower, rxtime, marker, pinned }
+  let   rxStation = null;
+
+  // ── helpers ──────────────────────────────────────────────
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371, r = d => d * Math.PI / 180;
+    const dLat = r(lat2 - lat1), dLng = r(lng2 - lng1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function fmtFull(iso) {
+    if (!iso) return null;
+    return new Date(iso).toLocaleString('sv', {
+      timeZone: 'America/Montevideo',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    });
+  }
+
+  function signalColor(db) {
+    if (db == null)  return '#7dd3fc';
+    if (db > -20)     return '#2ecc71';
+    if (db > -35)     return '#f39c12';
+    return '#e74c3c';
+  }
+
+  function pulseMarker(lat, lng, color) {
+    const ring = L.circleMarker([lat, lng], {
+      radius: 6, color, weight: 2, fillOpacity: 0, opacity: 0.85
+    }).addTo(map);
+    let r = 6, op = 0.85;
+    const tick = setInterval(() => {
+      r += 5; op -= 0.12;
+      if (op <= 0) { clearInterval(tick); map.removeLayer(ring); return; }
+      ring.setRadius(r);
+      ring.setStyle({ opacity: op });
+    }, 50);
+  }
+
+  function timeAgo(iso) {
+    if (!iso) return null;
+    const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    if (sec < 5)              return 'ahora';
+    if (sec < 60)             return `${sec} segundo${sec !== 1 ? 's' : ''}`;
+    const m = Math.floor(sec / 60);
+    if (m < 60)               return `${m} minuto${m !== 1 ? 's' : ''}`;
+    const h = Math.floor(m / 60);
+    if (h < 24)               return `${h} hora${h !== 1 ? 's' : ''}`;
+    const d = Math.floor(h / 24);
+    if (d < 30)               return `${d} día${d !== 1 ? 's' : ''}`;
+    const mo = Math.floor(d / 30);
+    return `${mo} mes${mo !== 1 ? 'es' : ''}`;
+  }
+
+  function parseRxtime(s) {
+    // "20260424021128" → ISO UTC string
+    return new Date(
+      `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}T${s.slice(8,10)}:${s.slice(10,12)}:${s.slice(12,14)}Z`
+    ).toISOString();
+  }
+
+  // ── vessel tooltip content ────────────────────────────────
+  function vesselLabel(v) {
+    return v.name || v.mmsi;
+  }
+
+  function vesselTooltipHtml(v) {
+    const dist  = haversineKm(rxStation.lat, rxStation.lng, v.lat, v.lon);
+    const dbStr = v.signalpower != null ? `${v.signalpower.toFixed(1)} dBm` : '—';
+    return `<b>${vesselLabel(v)}</b><br>MMSI ${v.mmsi}<br>${dist.toFixed(0)} km · ${dbStr}<br>${timeAgo(v.rxtime)}`;
+  }
+
+  // ── upsert a vessel from an incoming AIS packet ───────────
+  function upsertVessel(msg, rxtime) {
+    const mmsi = String(msg.mmsi);
+    const lat = msg.lat, lon = msg.lon; // AIS-catcher usa "lon", no "lng"
+    const hasPos = lat != null && lon != null && !(lat === 0 && lon === 0) &&
+      lat <= 90 && lat >= -90 && lon <= 180 && lon >= -180;
+
+    let v = vessels[mmsi];
+
+    if (!v) {
+      if (!hasPos) return; // sin posición no hay dónde poner el punto
+      const color = signalColor(msg.signalpower);
+      const marker = L.circleMarker([lat, lon], {
+        radius: 4, fillColor: color, color, weight: 1, fillOpacity: 0.85
+      }).addTo(vesselLayer);
+
+      const label = L.tooltip({
+        permanent: true, direction: 'right', offset: [5, 0],
+        className: 'vessel-label', interactive: false
+      }).setLatLng([lat, lon]).addTo(vesselLayer);
+
+      v = vessels[mmsi] = {
+        mmsi, lat, lon,
+        name:        msg.name || msg.shipname || null,
+        signalpower: msg.signalpower ?? null,
+        rxtime,
+        marker,
+        label,
+        pinned: false,
+      };
+
+      marker.bindTooltip('', { className: 'map-tip', direction: 'top', offset: [0, -6] });
+      marker.on('mouseover', () => marker.openTooltip());
+      marker.on('mouseout',  () => { if (!v.pinned) marker.closeTooltip(); });
+      marker.on('click', () => {
+        v.pinned = !v.pinned;
+        if (v.pinned) marker.openTooltip(); else marker.closeTooltip();
+      });
+
+      vesselCountEl.textContent = Object.keys(vessels).length;
+    } else {
+      if (msg.name || msg.shipname) v.name = msg.name || msg.shipname;
+      if (msg.signalpower != null)  v.signalpower = msg.signalpower;
+      v.rxtime = rxtime;
+      if (hasPos) {
+        v.lat = lat; v.lon = lon;
+        v.marker.setLatLng([lat, lon]);
+        v.label.setLatLng([lat, lon]);
+      }
+      const color = signalColor(v.signalpower);
+      v.marker.setStyle({ fillColor: color, color });
+      pulseMarker(v.lat, v.lon, color);
+    }
+
+    v.label.setContent(vesselLabel(v));
+    v.marker.setTooltipContent(vesselTooltipHtml(v));
+  }
+
+  // ── map setup ────────────────────────────────────────────
+  const map = L.map('map', { zoomControl: true });
+
+  L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS User Community',
+    maxZoom: 16
+  }).addTo(map);
+
+  const vesselLayer = L.layerGroup().addTo(map);
+  const vesselCountEl = document.getElementById('vessel-count');
+
+  // ── fullscreen control ───────────────────────────────────
+  const FS_EXPAND   = `<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="1,5 1,1 5,1"/><polyline points="9,1 13,1 13,5"/><polyline points="13,9 13,13 9,13"/><polyline points="5,13 1,13 1,9"/></svg>`;
+  const FS_COMPRESS = `<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="1,5 5,5 5,1"/><polyline points="9,1 9,5 13,5"/><polyline points="13,9 9,9 9,13"/><polyline points="5,13 5,9 1,9"/></svg>`;
+
+  let fsAnchor;
+  const fsControl = L.control({ position: 'topleft' });
+  fsControl.onAdd = function() {
+    const div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+    fsAnchor = L.DomUtil.create('a', '', div);
+    fsAnchor.href  = '#';
+    fsAnchor.title = 'Pantalla completa';
+    fsAnchor.innerHTML = FS_EXPAND;
+    L.DomEvent.on(fsAnchor, 'click', e => {
+      L.DomEvent.preventDefault(e);
+      document.fullscreenElement ? document.exitFullscreen() : map.getContainer().requestFullscreen();
+    });
+    return div;
+  };
+  fsControl.addTo(map);
+
+  map.getContainer().addEventListener('fullscreenchange', () => {
+    fsAnchor.innerHTML = document.fullscreenElement ? FS_COMPRESS : FS_EXPAND;
+    map.invalidateSize();
+  });
+
+  // ── init map center (from stations.json → rx) ─────────────
+  function initRx(data) {
+    rxStation = data.rx;
+    map.setView([rxStation.lat, rxStation.lng], 7);
+  }
+
+  // ── MQTT status bar ──────────────────────────────────────
+  const elDot    = document.getElementById('live-dot');
+  const elStatus = document.getElementById('mqtt-status');
+  const elLastMsg  = document.getElementById('last-msg');
+  const elLastSep  = document.getElementById('last-msg-sep');
+
+  function setMqttStatus(state, extra) {
+    const cfg = {
+      connecting:   { dot: '#f39c12', text: 'Conectando al broker…' },
+      connected:    { dot: '#2ecc71', text: 'Conectado' },
+      reconnecting: { dot: '#f39c12', text: 'Reconectando…' },
+      error:        { dot: '#e74c3c', text: extra || 'Error de conexión' },
+      offline:      { dot: '#e74c3c', text: 'Broker desconectado' },
+    }[state];
+    elDot.style.background = cfg.dot;
+    elStatus.textContent   = cfg.text;
+  }
+
+  function setLastPacket(iso) {
+    elLastSep.style.display = '';
+    elLastMsg.textContent = `último dato: ${fmtFull(iso)}`;
+  }
+
+  // ── MQTT connection ──────────────────────────────────────
+  function connectMQTT() {
+    const client = mqtt.connect(MQTT_URL, {
+      reconnectPeriod: 5000,
+      connectTimeout:  10000,
+    });
+
+    client.on('connect',     ()    => { setMqttStatus('connected'); client.subscribe(MQTT_TOPIC); });
+    client.on('reconnect',   ()    => setMqttStatus('reconnecting'));
+    client.on('offline',     ()    => setMqttStatus('offline'));
+    client.on('error',       (err) => setMqttStatus('error', err.message));
+
+    client.on('message', (_topic, payload) => {
+      let msg;
+      try { msg = JSON.parse(payload.toString()); } catch { return; }
+      if (!msg.mmsi || !msg.rxtime) return;
+
+      const rxtime = parseRxtime(msg.rxtime);
+      upsertVessel(msg, rxtime);
+      setLastPacket(rxtime);
+    });
+  }
+
+  // refresca tiempos relativos cada 30 s
+  setInterval(() => {
+    Object.values(vessels).forEach(v => v.marker.setTooltipContent(vesselTooltipHtml(v)));
+  }, 30000);
+
+  // ── boot ─────────────────────────────────────────────────
+  fetch(STATIONS_URL)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => { initRx(data); connectMQTT(); })
+    .catch(() => {
+      elStatus.textContent = 'Error al cargar stations.json';
+    });
+</script>
 
 </body>
 </html>
