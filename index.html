@@ -540,6 +540,8 @@
   }
 
   // ── upsert a vessel from an incoming AIS packet ───────────
+  const TRACK_MAX = 200;
+
   function upsertVessel(msg, rxtime) {
     const mmsi = String(msg.mmsi);
     const lat = msg.lat, lon = msg.lon; // AIS-catcher usa "lon", no "lng"
@@ -551,6 +553,11 @@
     if (!v) {
       if (!hasPos) return; // sin posición no hay dónde poner el punto
       const color = signalColor(msg.signalpower);
+
+      const trackLine = L.polyline([[lat, lon]], {
+        color, weight: 1.5, opacity: 0.55
+      }).addTo(vesselLayer);
+
       const marker = L.circleMarker([lat, lon], {
         radius: 4, fillColor: color, color, weight: 1, fillOpacity: 0.85
       }).addTo(vesselLayer);
@@ -565,6 +572,8 @@
         name:        msg.name || msg.shipname || null,
         signalpower: msg.signalpower ?? null,
         rxtime,
+        track: [[lat, lon]],
+        trackLine,
         marker,
         label,
         pinned: false,
@@ -587,9 +596,14 @@
         v.lat = lat; v.lon = lon;
         v.marker.setLatLng([lat, lon]);
         v.label.setLatLng([lat, lon]);
+
+        v.track.push([lat, lon]);
+        if (v.track.length > TRACK_MAX) v.track.shift();
+        v.trackLine.setLatLngs(v.track);
       }
       const color = signalColor(v.signalpower);
       v.marker.setStyle({ fillColor: color, color });
+      v.trackLine.setStyle({ color });
       pulseMarker(v.lat, v.lon, color);
     }
 
