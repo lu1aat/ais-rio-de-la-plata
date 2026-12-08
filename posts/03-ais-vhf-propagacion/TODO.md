@@ -1,0 +1,4 @@
+- Agregar mas estaciones de control
+- Subir score a 100, dejando en 30 el faro (por ahora)
+- Si aparece un barco mas lejos y no esta en el foco del mapa: recentra el mapa para que entren todos los puntos.
+- 
